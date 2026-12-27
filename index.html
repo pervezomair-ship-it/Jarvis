@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>JARVIS</title>
-<meta name="claude:search" content="A JARVIS style personal assistant interface with an animated blue 3D holographic core, glowing rings, a live waveform and a chat box. Connects to its own backend, inspired by sci-fi HUDs.">
+<title>Umair 1.0</title>
+<meta name="claude:search" content="A Umair 1.0 style personal assistant interface with an animated blue 3D holographic core, glowing rings, a live waveform and a chat box. Connects to its own backend, inspired by sci-fi HUDs.">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
@@ -78,7 +78,7 @@ function Wave(){
 
 let ac;
 const unlock=()=>{ac=ac||new AudioContext();ac.resume()};
-const pass=()=>{let p=localStorage.getItem('jp');if(!p){p=prompt('JARVIS passcode')||'';localStorage.setItem('jp',p)}return p};
+const pass=()=>{let p=localStorage.getItem('jp');if(!p){p=prompt('Umair 1.0 passcode')||'';localStorage.setItem('jp',p)}return p};
 const api=async(path,body)=>{const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','x-passcode':pass()},body:JSON.stringify(body)});if(r.status==401)localStorage.removeItem('jp');if(!r.ok)throw new Error(path+' failed ('+r.status+')');return r};
 
 function App(){
@@ -103,6 +103,14 @@ function App(){
   function talk(){
     unlock();
     if(state=='listening'){reset();go('idle');return}
+    const N=window.Capacitor?.Plugins?.SpeechRecognition;
+    if(N){
+      reset();setNote('');pass();const n=turn.current;go('listening');
+      N.requestPermissions().then(()=>N.start({language:'ur-PK',popup:true,maxResults:1,partialResults:false}))
+      .then(r=>{if(n!=turn.current)return;r?.matches?.[0]?ask(r.matches[0]):go('idle')})
+      .catch(e=>{if(n==turn.current){setNote('Mic: '+e.message);go('idle')}});
+      return;
+    }
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR){setNote('Voice input needs Chrome. You can type instead.');return}
     reset();setNote('');pass();
@@ -116,7 +124,7 @@ function App(){
   return html`
   <main className="h-full max-w-md mx-auto flex flex-col px-4 py-3 gap-2" style=${{background:'radial-gradient(circle at 50% 36%,#06254a 0,transparent 55%)'}}>
     <header className="flex justify-between items-baseline border-b border-sky-500/30 pb-2">
-      <h1 className="text-xl font-semibold tracking-[.3em] text-sky-300">JARVIS</h1>
+      <h1 className="text-xl font-semibold tracking-[.3em] text-sky-300">Umair 1.0</h1>
       <span className="text-sm text-sky-200/70">${clock.toLocaleTimeString()}</span>
     </header>
     <section className="relative flex-1 min-h-[220px]">
