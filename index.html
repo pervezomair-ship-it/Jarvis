@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JARVIS</title>
+<meta name="claude:search" content="A JARVIS style personal assistant interface with an animated blue 3D holographic core, glowing rings, a live waveform and a chat box. Connects to its own backend, inspired by sci-fi HUDs.">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/framer-motion@11.11.17/dist/framer-motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body,#root{height:100%;margin:0}
+body{background:#000308;color:#d8f1ff;font-family:'Chakra Petch',sans-serif}
+.urdu{font-family:'Noto Nastaliq Urdu',serif;line-height:2.2}
+.hud{position:absolute;width:22px;height:22px;border-color:#1f8fff;opacity:.7}
+button:focus-visible,input:focus-visible{outline:2px solid #6fe3ff}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const {useState,useEffect,useRef}=React, html=htm.bind(React.createElement), M=Motion.motion;
+const live={state:'idle',level:0};
+const LABEL={idle:'Ready',listening:'Listening',thinking:'Thinking',speaking:'Speaking'};
+
+function Core(){
+  const box=useRef();
+  useEffect(()=>{
+    const el=box.current;
+    let r; try{r=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){el.textContent='3D is not supported on this browser';return}
+    r.setPixelRatio(Math.min(devicePixelRatio,2)); el.appendChild(r.domElement);
+    const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(45,1,.1,100);
+    const glow=(color,opacity)=>({color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false});
+    const shell=new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.15,2)),new THREE.LineBasicMaterial(glow(0x1f8fff,.45)));
+    const heart=new THREE.Mesh(new THREE.IcosahedronGeometry(.5,1),new THREE.MeshBasicMaterial({...glow(0x6fe3ff,.55),wireframe:true}));
+    const N=1400,base=new Float32Array(N*3);
+    for(let i=0;i<N;i++){const y=1-2*i/(N-1),q=Math.sqrt(1-y*y),a=i*2.39996;base.set([Math.cos(a)*q,y,Math.sin(a)*q],i*3)}
+    const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(base.slice(),3));
+    const dots=new THREE.Points(pg,new THREE.PointsMaterial({...glow(0x8fd8ff,.9),size:.028}));
+    const rings=[[1.55,.012,1.3,0],[1.75,.006,.4,.9],[1.95,.018,-.9,-.5]].map(([R,t,x,y],i)=>{
+      const m=new THREE.Mesh(new THREE.TorusGeometry(R,t,8,128,i==2?4.6:Math.PI*2),new THREE.MeshBasicMaterial(glow(0x2aa8ff,.8)));
+      m.rotation.set(x,y,0);scene.add(m);return m});
+    scene.add(shell,heart,dots);
+    const size=()=>{const w=el.clientWidth,h=el.clientHeight;r.setSize(w,h);cam.aspect=w/h;cam.position.z=Math.max(5.4,5.4/(w/h));cam.updateProjectionMatrix()};
+    const ro=new ResizeObserver(size);ro.observe(el);size();
+    const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let t=0,amp=0,id;
+    const loop=()=>{
+      id=requestAnimationFrame(loop);
+      const s=live.state, speed=calm?.2:s=='thinking'?4:1; t+=.008*speed;
+      const target=s=='speaking'?.35+.3*Math.abs(Math.sin(t*11)*Math.sin(t*4.3)):s=='listening'?Math.max(live.level,.12):s=='thinking'?.15:.04;
+      amp+=(target-amp)*.18; if(s!='listening')live.level=amp;
+      const p=pg.attributes.position.array;
+      for(let i=0;i<N*3;i+=3){const k=.85+amp*.45*Math.sin(base[i]*5+t*6)*Math.cos(base[i+1]*4-t*5);p[i]=base[i]*k;p[i+1]=base[i+1]*k;p[i+2]=base[i+2]*k}
+      pg.attributes.position.needsUpdate=true;
+      shell.rotation.set(t*.3,t*.5,0);dots.rotation.y=-t*.4;heart.rotation.set(t,t*1.4,0);heart.scale.setScalar(1+amp);
+      rings.forEach((m,i)=>{m.rotation.z+=.004*speed*(i%2?-1:1)*(i+1);m.scale.setScalar(1+amp*.12*(i+1)/2)});
+      r.render(scene,cam)};
+    loop();
+    return()=>{cancelAnimationFrame(id);ro.disconnect();r.dispose()};
+  },[]);
+  return html`<div ref=${box} className="absolute inset-0"></div>`;
+}
+
+function Wave(){
+  const c=useRef();
+  useEffect(()=>{const g=c.current.getContext('2d');let id,t=0;
+    const draw=()=>{id=requestAnimationFrame(draw);t+=.12;g.clearRect(0,0,600,60);
+      for(let i=0;i<60;i++){const h=3+live.level*52*Math.abs(Math.sin(i*.45+t)*Math.sin(i/60*Math.PI));g.fillStyle='#38b6ff';g.fillRect(i*10+2,30-h/2,4,h)}};
+    draw();return()=>cancelAnimationFrame(id)},[]);
+  return html`<canvas ref=${c} width="600" height="60" className="w-full h-10" aria-hidden="true"></canvas>`;
+}
+
+let ac;
+const unlock=()=>{ac=ac||new AudioContext();ac.resume()};
+const pass=()=>{let p=localStorage.getItem('jp');if(!p){p=prompt('JARVIS passcode')||'';localStorage.setItem('jp',p)}return p};
+const api=async(path,body)=>{const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','x-passcode':pass()},body:JSON.stringify(body)});if(r.status==401)localStorage.removeItem('jp');if(!r.ok)throw new Error(path+' failed ('+r.status+')');return r};
+
+function App(){
+  const [state,set]=useState('idle'),[msgs,setMsgs]=useState([{me:false,t:'Assalam o alaikum, Umair. Systems are online.'}]),[text,setText]=useState(''),[note,setNote]=useState(''),[clock,setClock]=useState(new Date());
+  const rec=useRef(null),audio=useRef(null),turn=useRef(0),end=useRef();
+  const go=s=>{live.state=s;set(s)};
+  const reset=()=>{turn.current++;if(rec.current){rec.current.onresult=rec.current.onend=null;rec.current.abort();rec.current=null}if(audio.current){audio.current.onended=null;audio.current.stop();audio.current=null}};
+  useEffect(()=>{const i=setInterval(()=>setClock(new Date()),1000);return()=>{clearInterval(i);reset()}},[]);
+  useEffect(()=>{end.current.scrollTop=end.current.scrollHeight},[msgs]);
+  async function ask(q){
+    reset();const n=turn.current;setNote('');setText('');go('thinking');
+    const all=[...msgs,{me:true,t:q}];setMsgs(all);
+    try{
+      const {reply}=await (await api('chat',{messages:all.map(m=>({role:m.me?'user':'assistant',content:m.t}))})).json();
+      if(n!=turn.current)return;
+      setMsgs(m=>[...m,{me:false,t:reply}]);
+      const buf=await ac.decodeAudioData(await (await api('speak',{text:reply})).arrayBuffer());
+      if(n!=turn.current)return;
+      const src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.onended=()=>go('idle');audio.current=src;go('speaking');src.start();
+    }catch(e){if(n==turn.current){setNote(e.message);go('idle')}}
+  }
+  function talk(){
+    unlock();
+    if(state=='listening'){reset();go('idle');return}
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){setNote('Voice input needs Chrome. You can type instead.');return}
+    reset();setNote('');pass();
+    const r=new SR();rec.current=r;r.lang='ur-PK';
+    r.onresult=e=>ask(e.results[0][0].transcript);
+    r.onerror=e=>setNote('Mic: '+e.error);
+    r.onend=()=>go('idle');
+    r.start();go('listening');
+  }
+  function send(e){e.preventDefault();unlock();const q=text.trim();if(q)ask(q)}
+  return html`
+  <main className="h-full max-w-md mx-auto flex flex-col px-4 py-3 gap-2" style=${{background:'radial-gradient(circle at 50% 36%,#06254a 0,transparent 55%)'}}>
+    <header className="flex justify-between items-baseline border-b border-sky-500/30 pb-2">
+      <h1 className="text-xl font-semibold tracking-[.3em] text-sky-300">JARVIS</h1>
+      <span className="text-sm text-sky-200/70">${clock.toLocaleTimeString()}</span>
+    </header>
+    <section className="relative flex-1 min-h-[220px]">
+      <${Core}/>
+      ${['top-1 left-0 border-t-2 border-l-2','top-1 right-0 border-t-2 border-r-2','bottom-1 left-0 border-b-2 border-l-2','bottom-1 right-0 border-b-2 border-r-2'].map(c=>html`<i key=${c} className=${'hud '+c}></i>`)}
+      <${M.p} key=${state} initial=${{opacity:0,letterSpacing:'.6em'}} animate=${{opacity:1,letterSpacing:'.15em'}} className="absolute bottom-2 w-full text-center text-sky-300" aria-live="polite">${LABEL[state]}<//>
+    </section>
+    <${Wave}/>
+    <div ref=${end} className="h-32 overflow-y-auto space-y-2 text-sm">
+      ${msgs.map((m,i)=>html`<${M.div} key=${i} initial=${{opacity:0,y:8}} animate=${{opacity:1,y:0}} dir="auto" className=${'w-fit max-w-[85%] px-3 py-1.5 border '+(m.me?'ml-auto border-sky-400/60 bg-sky-500/20':'border-sky-900 bg-sky-950/50')+(/[\u0600-\u06FF]/.test(m.t)?' urdu':'')}>${m.t}<//>`)}
+    </div>
+    ${note&&html`<p className="text-xs text-amber-300">${note}</p>`}
+    <form onSubmit=${send} className="flex gap-2">
+      <${M.button} type="button" onClick=${talk} whileTap=${{scale:.9}} className=${'px-4 border border-sky-400 '+(state=='listening'?'bg-sky-400 text-black':'text-sky-300')}>${state=='listening'?'Stop':'Mic'}<//>
+      <input value=${text} onInput=${e=>setText(e.target.value)} onChange=${()=>{}} dir="auto" aria-label="Message" placeholder="Type a message" className="flex-1 min-w-0 bg-sky-950/40 border border-sky-800 px-3 py-3"/>
+      <button className="px-4 bg-sky-500 text-black font-semibold">Send</button>
+    </form>
+  </main>`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+</script>
+</body>
+</html>
