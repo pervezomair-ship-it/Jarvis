@@ -15,6 +15,7 @@ jobs:
       - run: npm install
       - run: mkdir www && cp index.html www/
       - run: npx cap add android
+      - run: sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/></manifest>#' android/app/src/main/AndroidManifest.xml
       - run: cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
