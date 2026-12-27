@@ -1,0 +1,6 @@
+{
+  "appId": "com.umair.jarvis",
+  "appName": "JARVIS",
+  "webDir": "www",
+  "server": { "url": "https://jarvis-taupe-alpha.vercel.app" }
+}
